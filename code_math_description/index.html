@@ -15,7 +15,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -23,10 +23,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -514,10 +514,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-video-encoder-class-videoencoder" class="md-nav__link">
+  <a href="#process-overview" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Video Encoder (class VideoEncoder)
+        Process Overview
       
     </span>
   </a>
@@ -525,54 +525,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-temporal-positional-encoding-class-temporalpositionalencoding" class="md-nav__link">
+  <a href="#details-on-model-architecture" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Temporal positional encoding (class TemporalPositionalEncoding)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#3-temporal-attention-aggregator-class-temporalattentionaggregator" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Temporal Attention Aggregator (class TemporalAttentionAggregator)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#4-spatial-positional-encoding-class-spatialpositionalencoding2d" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Spatial Positional Encoding (class SpatialPositionalEncoding2D)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#5-spatial-transformer-class-spatialtransformer" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        5. Spatial Transformer (class SpatialTransformer)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#6-monthly-convolution-decoder-class-monthlyconvdecoder" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        6. Monthly Convolution Decoder (class MonthlyConvDecoder)
+        Details on model architecture
       
     </span>
   </a>
@@ -611,222 +567,170 @@
 
 
 <h1 id="spatio-temporal-model-class-spatiotemporalmodel">Spatio Temporal Model (class <code>SpatioTemporalModel</code>)</h1>
-<p><strong>Summary:</strong>
-- Combines video encoder, temporal attention, spatial transformer, and decoder
-- Encodes video into spatio-temporal patches
-- Aggregates temporal information per spatial patch
-- Mixes spatial features across patches
-- Decodes back to original spatial resolution</p>
-<p><strong>Detailed process:</strong></p>
-<p>The model takes daily SST (or similar) data in video format: <code>x ∈ ℝ^{B × 1 × T ×
-H × W}</code> and a <code>daily_mask</code> indicating missing pixels. It also takes
-<code>land_mask_patch</code> indicating land regions in the output.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># 1. Patch embedding:</span>
+<p><strong>Summary:</strong></p>
+<p>The model takes daily/hourly SST (or residuals) data in video format: <code>x ∈ ℝ^{B
+× 1 × T × H × W}</code> and a <code>mask</code> indicating missing pixels in time and space. It
+also takes <code>land_mask_patch</code> indicating land regions in the output.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># 1. Encode spatio-temporal patches</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>X<span class="w"> </span><span class="o">(</span>VideoEncoder<span class="o">)</span>---------&gt;<span class="w"> </span>X_patch
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># 2. Add temporal encoding +</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1"># 3. Temporal aggregation:</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>X_patch<span class="w"> </span>+<span class="w"> </span>PE<span class="w"> </span><span class="o">(</span>TemporalAttentionAggregator<span class="o">)</span>---------&gt;<span class="w"> </span>X_temp_agg
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1"># 4. Add spatial encoding +</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># 5. Spatial transformer:</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>X_temp_agg<span class="w"> </span>+<span class="w"> </span>PE<span class="w"> </span><span class="o">(</span>SpatialTransformer<span class="o">)</span><span class="w"> </span>---------&gt;<span class="w"> </span>X_mixed
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="c1"># 6. Decode to original resolution:</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>X_mixed<span class="w"> </span><span class="o">(</span>MonthlyConvDecoder<span class="o">)</span>---------&gt;<span class="w"> </span>Output
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># 2. Spatial mixing</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>X_patch<span class="w"> </span><span class="o">(</span>MaskedSpatialMix<span class="o">)</span>---------&gt;<span class="w"> </span>X_spatial_mixed
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># 3. Temporal aggregation:</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>X_spatial_mixed<span class="w"> </span><span class="o">(</span>TemporalAttentionAggregator<span class="o">)</span>---------&gt;<span class="w"> </span>x_averaged
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="c1"># 4. Add explicit statistics per patch</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>x_averaged<span class="w"> </span>+<span class="w"> </span>stat_embed<span class="w"> </span><span class="o">(</span>PatchStats<span class="o">)</span>---------&gt;<span class="w"> </span>x
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="c1"># 5. Decode to original resolution:</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>x<span class="w"> </span><span class="o">(</span>MonthlyConvDecoder<span class="o">)</span>---------&gt;<span class="w"> </span>Output
 </code></pre></div>
-<h2 id="1-video-encoder-class-videoencoder">1. Video Encoder (class <code>VideoEncoder</code>)</h2>
-<p><strong>Summary:</strong></p>
+<h2 id="process-overview">Process Overview</h2>
+<p><strong>Data processing:</strong></p>
+<p>The goal is to learn a correction that turns the average of gappy hourly SST
+into the true monthly mean. For each month, the hourly data is arranged into a
+fixed grid of 31 days × 24 hours (744 slots), with the unused slots of shorter
+months marked as padding. Missing observations are recorded in a mask and
+filled with zero, and a separate padding mask and cyclic time features are
+stored.</p>
+<p>The target is the residual between the monthly product and the plain average of
+the available hourly values, so the model learns only the difference caused by
+sampling gaps and product differences. Everything is saved per year in chunked
+zarr files. A land mask marks pixels that are never predicted, and the target is
+divided by the training-set standard deviation.</p>
+<p><strong>Dataset:</strong></p>
+<p>The dataset serves training samples as 40×40-pixel crops of a single month. Each
+sample contains the hourly data, the missing-data mask (land is never counted as
+missing), the monthly residual target, the land mask, the time features and the
+padding mask. Crops don’t overlap, and the data is read lazily from disk, when
+needed.</p>
+<p><strong>Data augmentation:</strong></p>
+<p>Augmentation applies only to training data. With 50% probability (you can change
+this), additional observations are hidden using realistic gap patterns, such as
+scattered hours, spatially coherent multi-day outages or dropped hours of the
+day, at a random severity. Because the target is defined relative to the mean of
+the available hours, it is recomputed exactly for the new gap pattern. Pixels
+left with too few observations are excluded from the loss. This produces many
+different gap patterns for the same month, so the model can’t memorize the gaps
+and must learn how the sampling pattern relates to the error.</p>
+<p><strong>Model architecture:</strong></p>
+<p>Each month is processed independently. The hourly values are converted to
+anomalies relative to each pixel’s own observed mean, which removes the absolute
+temperature level and leaves the diurnal and weather-driven variation.</p>
+<p>Two views of the data are built. The first is a spatial gap-filling step, in
+which missing hours at each pixel are estimated from what neighboring pixels
+observed at that same hour, along with a confidence value. The second is a
+video-style encoder that turns every hour and 4×4 pixel patch (as an example)
+into a token, after which a masked spatial mixing layer lets tokens exchange
+information with observed neighbors from the same hour.</p>
+<p>Then a temporal attention module learns which hours matter most, using the hour
+of day and the relative position within the month, and collapses the hourly
+tokens of each patch into one monthly token.</p>
+<p>Later, summary statistics of the sampling pattern are added to these tokens.</p>
+<p>The decoder upsamples the monthly tokens smoothly to full resolution and
+combines them with a separate pixel-level path. This path carries per-pixel
+statistics (observed fraction, diurnal sampling and anomaly profile, and the
+neighbor-based estimate of how much the missing hours would shift the mean, with
+its confidence). A learned per-pixel gate decides how far to trust that
+estimate, and convolution blocks produce the final correction map. This removes
+the blocky patch artifacts and keeps fine-scale detail, while the land is set to
+zero.</p>
+<p><strong>Training:</strong></p>
+<p>The model is trained on mini-batches of crops (due to memory limit) with a
+masked mean squared error (MSE) computed only over ocean pixels that have valid
+targets.</p>
+<p>The optimizer is <code>AdamW</code> with a lower learning rate (it can be tunned) when
+progress stalls. Activation checkpointing reduces the memory cost of the hourly
+tokens. After every epoch the model is evaluated on the validation year, and the
+checkpoint with the best validation loss is kept, with early stopping as a
+safeguard.</p>
+<p>Note that the training loss is higher than the validation loss because it
+includes the augmented, harder samples and dropout, and the validation data is
+evaluated clean.</p>
+<p><strong>Prediction:</strong></p>
+<p>At inference the model runs in evaluation mode on non-overlapping crops covering
+the full grid, without augmentation. It outputs a normalized residual, which is
+multiplied by the training standard deviation and added back to the average of
+the available hourly data to give the final monthly estimate. The results are
+written to netCDF, and the same masked loss is reported for the validation and
+test years.</p>
+<h2 id="details-on-model-architecture">Details on model architecture</h2>
+<p>The classes that are initialized in the main model <code>SpatioTemporalModel</code>:</p>
 <ul>
-<li>Masked pixels are removed but their locations are preserved</li>
-<li>Video is split into 3D patches (time × height × width)</li>
-<li>Each patch becomes a vector (embedding)</li>
-<li>Output is a sequence suitable for Transformer-based video models (e.g. VideoMAE)</li>
+<li><code>self.encoder = VideoEncoder(...)</code>: it reads the raw hourly maps and
+  translates them into a compact internal description that the rest of the model
+  can work with, one summary for each small area at each hour. It also keeps
+  track of which values were actually observed and which were missing.</li>
 </ul>
-<p><strong>Detailed process:</strong></p>
-<p>We start with a video: Input video <code>x ∈ R^{B × 1 × T × H × W}</code> (batch, channel,
-time, height, width) and mask ∈ <code>{0,1}^{B × 1 × T × H × W}</code> where 1 (True) means
-missing / masked at ocean pixels. We define a validity indicator: <code>valid = 1 −
-mask</code>. So: valid = 1 → observed pixel, valid = 0 → missing pixel. We zero out
-missing values: <code>x_valid = x ⊙ valid</code>.</p>
-<p>We then concatenate the validity mask as a second channel: <code>x_cat =
-concat(x_valid, valid)</code>. Now the input has 2 channels: <code>x_cat ∈ R^{B × 2 × T × H
-× W}</code>. This allows the model to know which values were observed and which were
-missing.</p>
-<p>We split the video into non-overlapping spatio-temporal patches using a 3D
-convolution, see
-<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv3d.html">torch.nn.Conv3d</a>.
-Let the patch size be: <code>(Pt, Ph, Pw)</code>. The convolution uses: <code>kernel size = (Pt,
-Ph, Pw)</code>, <code>stride = (Pt, Ph, Pw)</code>. This means each convolution output
-corresponds to one patch and patches do not overlap. Resulting shape: <code>z ∈ R^{B
-× D × T' × H' × W'}</code> where: <code>D = embed_dim</code>, <code>T' = T / Pt, H' = H / Ph, W' = W /
-Pw</code>. Each <code>(t', h', w')</code> location is a patch embedding vector of length D.</p>
-<p>We flatten the 3D grid of patches into a sequence: <code>N = T' × H' × W'</code>. So each
-video becomes a sequence of patch embeddings, just like tokens in a Transformer.</p>
-<p>For each patch embedding, Layer normalization is done. This stabilizes training
-by normalizing across the embedding dimension, see
-<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.LayerNorm.html">torch.nn.LayerNorm</a>.</p>
-<p>Randomly drops elements for regularization is done with Dropout. This helps
-prevent overfitting during training, see
-<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Dropout.html">torch.nn.Dropout</a>.</p>
-<p>The final output is: <code>{B × N_patches × embed_dim}</code>. Each element
-represents a spatio-temporal video patch, enriched with: visual information,
-knowledge of which pixels were valid or missing.</p>
-<h2 id="2-temporal-positional-encoding-class-temporalpositionalencoding">2. Temporal positional encoding (class <code>TemporalPositionalEncoding</code>)</h2>
-<p><strong>Summary:</strong></p>
+<p>A 3D convolution splits each hourly map into a grid of non-overlapping pixel
+  blocks and embeds each block as one token, using the validity mask and the
+  neighbor-fill channels as extra inputs. The result is a sequence of 744 hourly
+  tokens per patch.</p>
 <ul>
-<li>Each time step gets a unique vector</li>
-<li>Encodings are deterministic and fixed</li>
-<li>No learnable parameters</li>
-<li>Based on the Transformer positional encoding design</li>
+<li><code>self.temporal = TemporalAttentionAggregator(...)</code>: it decides which hours of
+  the month matter most for each area and combines them into one monthly
+  summary, like a weighted average where the model learns the weights (for
+  example, trusting hours that are typical of the day over odd ones).</li>
 </ul>
-<p><strong>Detailed process:</strong></p>
-<p>The purpose of temporal positional encoding is to generate fixed temporal
-position vectors so that a model can know at which time index a feature occurs.
-The encoding depends only on time index, not on the data.</p>
-<p>Assume a temporal sequence of length: <code>T = 0, 1, 2, ..., T−1</code>. Each time index <code>t</code>
-is assigned a vector of length embedding dim. For time index <code>t</code> and
-embedding dimension index <code>i</code>: Even dimensions use sine, odd dimensions use
-cosine. This produces a unique, smooth encoding for each time step.</p>
-<p>For a maximum supported temporal length <code>max_len</code>, the class precomputes <code>pe</code>
-where row <code>t</code> contains the encoding for time index <code>t</code>. This matrix is fixed,
-not trainable and stored as a buffer. Later, in <code>forward</code> method, given a
-requested temporal length <code>T</code>, we have <code>output = PE[0:T]</code> and resulting shape is
-<code>(T, embed_dim)</code>. No parameters are learned and no computation depends on input
-data.</p>
-<h2 id="3-temporal-attention-aggregator-class-temporalattentionaggregator">3. Temporal Attention Aggregator (class <code>TemporalAttentionAggregator</code>)</h2>
-<p>This is a temporal attention pooling over sequences of tokens.</p>
-<p><strong>Summary:</strong></p>
-<p>For each spatial patch (h, w):</p>
+<p>An MLP refines each token using the hour-of-day and relative position in the
+  month. A scorer then gives each hour a weight, padded hours are masked out,
+  and the tokens are averaged with a softmax over those weights.</p>
 <ul>
-<li>Collect its T temporal tokens: each spatial patch (h, w) has T temporal tokens</li>
-<li>Add temporal positional encoding for days within a month and for months within a year.</li>
-<li>Compute a learned scalar score per time step</li>
-<li>Apply softmax over time: it ensures the weights form a probability
-  distribution over time.</li>
-<li>Compute a weighted temporal sum: output is a temporal summary vector for each
-  patch, suitable for downstream tasks.</li>
+<li><code>self.fill = NeighborFill(...)</code>: it gives the model a first guess of what a
+  pixel would have seen during the hours it missed, by borrowing from nearby
+  pixels that were observed at that time, and it says how much that guess can be
+  trusted.</li>
 </ul>
-<p><strong>Detailed process:</strong></p>
-<p>We start with: <code>x ∈ ℝ^{B × (M.T·H·W) × C}</code>, where <code>B</code> = batch size, <code>M</code>= number
-of months, <code>T</code> = number of temporal tokens per spatial patch, <code>H</code>, <code>W</code> = number
-of spatial patches along height and width, <code>C</code> = embedding dimension. We can
-reshape it to group by spatial patch where each spatial patch has its temporal
-sequence of length <code>T</code>.</p>
-<p>Then we add temporal positional encoding <code>pe</code> from <code>TemporalPositionalEncoding</code>.
-Add it to each temporal token <code>seq = seq + pe</code>. This injects time information (for days and for months) into each patch’s token sequence.</p>
-<p>Then we compute temporal attention weights by applying <code>nn.Sequential</code> to get a
-scalar score, see
-<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Sequential.html">torch.nn.Sequential</a>.
-Here the explanation over each module in the sequential is as follows:</p>
+<p>For every hour, it blurs the observed anomalies of nearby ocean pixels with
+  Gaussian kernels, divides by the blurred observation mask, and also returns
+  that mask as a confidence channel. It has no learned parameters.</p>
 <ul>
-<li><code>LayerNorm</code> normalizes the features across the embedding dimension, which
-  helps stabilize training. This is a common practice before attention
-  computation.</li>
-<li><code>Linear(embed_dim, embed_dim)</code> learns which features are important for temporal weighting.</li>
-<li><code>GELU</code> allows learning non-linear relationships.</li>
-<li><code>Linear(embed_dim, 1)</code> projects to a single scalar score.</li>
+<li><code>self.spatial_mix = MaskedSpatialMix(...)</code>: it lets each area "look at its
+  neighbors" at the same hour, so a gap in one place can be informed by what was
+  seen right next to it.</li>
 </ul>
-<p>see <a href="https://docs.pytorch.org/docs/stable/nn.html">torch.nn</a> for more details on
-each module.</p>
-<p>We apply the mask <code>padded_days_mask</code> where padded days (beyond the actual number
-of days in a month) are masked out. This ensures that the model does not attend
-to padded tokens that do not correspond to real data.Then, we convert scores
-into attention weights using softmax over time that represents importance of
-each temporal token for this patch. Then we aggregate temporal tokens by
-weighted sum over the temporal dimension. Result is one token per spatial patch.</p>
-<p>Then we apply cross month mixing using <code>nn.MultiheadAttention</code>. This allows
-tokens from different months to attend to each other, which can capture seasonal patterns. The attention is computed across the temporal dimension for each spatial patch. See <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.MultiheadAttention.html#multiheadattention">torch.nn.MultiheadAttention</a> for details on how multi-head attention works.</p>
-<p>Then we apply <code>nn.Sequential</code> again to the output of attention to get a final scalar score for each time step. The explanation for each module is the same as before: LayerNorm, Linear, GELU, Linear to 1 scalar. This gives us a score for each time step in the temporal sequence of each spatial patch.</p>
-<h2 id="4-spatial-positional-encoding-class-spatialpositionalencoding2d">4. Spatial Positional Encoding (class <code>SpatialPositionalEncoding2D</code>)</h2>
-<p><strong>Summary:</strong></p>
+<p>A depthwise convolution runs over the patch grid, weighted by how much of each
+  token was actually observed, and is added back as a residual. Missing tokens
+  receive information from observed neighbors, but contribute nothing
+  themselves.</p>
 <ul>
-<li>Generate fixed sinusoidal positional encodings for 2D spatial grid</li>
-<li>Encodings are not learnable</li>
-<li>Intended to be added to spatial tokens</li>
-<li>Sine and cosine functions of different frequencies allow the model to
-  distinguish positions along height and width.</li>
+<li><code>self.pix_feat = PixelFeatures(...)</code>: it keeps the fine, pixel-level detail
+  about the gaps that would otherwise be lost when pixels are grouped into
+  patches. It also provides a direct estimate of how much the missing hours
+  would change the monthly average.</li>
 </ul>
-<p><strong>Detailed process:</strong></p>
-<p>The module generates fixed 2D positional encodings for a grid of size (H, W) and
-embedding dimension embed_dim. Each spatial location (h, w) gets a unique vector
-of length embed_dim. Encodings are deterministic (not learned) and based on
-sine/cosine functions, similar to the <code>Temporal positional encoding</code>. The
-encoding for each spatial location is a combination of sine and cosine functions
-of different frequencies along height and width. This allows the model to know
-the spatial position of each token when added to the spatial tokens.</p>
-<h2 id="5-spatial-transformer-class-spatialtransformer">5. Spatial Transformer (class <code>SpatialTransformer</code>)</h2>
-<p>It mixes spatial patch tokens using multi-head self-attention.</p>
-<p><strong>Summary:</strong></p>
+<p>It builds full-resolution per-pixel inputs for the decoder, with no learned
+  parameters. These include the observed fraction, the diurnal profile of
+  sampling and anomalies by hour of day, and an estimate of how much the missing
+  hours would shift the monthly mean, based on <code>NeighborFill</code>, together with its
+  confidence.</p>
 <ul>
-<li>Applies a standard Transformer encoder to spatial tokens</li>
-<li>Mixes information across spatial locations: each patch token can attend to all
-  other patches, allowing global spatial context</li>
-<li>Output is a sequence of spatially mixed tokens of the same shape as input</li>
+<li><code>self.decoder = MonthlyConvDecoder(...)</code>: it turns the coarse monthly
+  summaries back into a detailed map. It combines the broad picture from the
+  tokens with the pixel-level detail, and decides, pixel by pixel, how much to
+  rely on the neighbor-based guess.</li>
 </ul>
-<p><strong>Detailed process:</strong></p>
-<p>We apply a single Transformer encoder block using <code>nn.TransformerEncoderLayer</code>
-that performs self-attention and feedforward processing. In Multi-Head
-Self-Attention, Every token looks at every other token and with <code>num_heads=4</code>,
-this happens in 4 parallel "perspectives." In Feedforward Network (MLP), each
-token is processed independently through a small neural network to allow complex
-feature interactions. This is useful for spatial data and allows:</p>
+<p>It turns monthly tokens into a full-resolution map. It upsamples the tokens
+  bilinearly and fuses them with the per-pixel features through convolution
+  blocks. A learned per-pixel gate decides how much to trust the neighbor-based
+  estimate, which is added to the output, and land is set to zero.</p>
 <ul>
-<li>Global context: Every patch can "see" every other patch</li>
-<li>Spatial mixing: Information flows across the entire image</li>
-<li>Learning relationships: Model learns which patches are relevant to each other</li>
+<li><code>self.stats = PatchStats(...)</code>: it tells the model how the gaps look in each
+  area, such as how many observations there were and at which times of day,
+  because the sampling pattern alone says a lot about how biased the plain
+  average is.</li>
 </ul>
-<p>Then, <code>nn.TransformerEncoder</code> stacks multiple encoder layers sequentially; it's
-a container that repeats the same transformer block <code>depth</code> times.</p>
-<h2 id="6-monthly-convolution-decoder-class-monthlyconvdecoder">6. Monthly Convolution Decoder (class <code>MonthlyConvDecoder</code>)</h2>
-<p><strong>Summary:</strong></p>
-<ul>
-<li>Reshape latent tokens</li>
-<li>Apply 1x1 convolution to mix features</li>
-<li>Use transposed convolution to upsample to original spatial size</li>
-<li>Applies a convolutional refinement block to smooth patch boundaries.</li>
-<li>Apply convolutional head for final output</li>
-<li>Optionally mask out land regions</li>
-<li>Add scale and bias to output</li>
-</ul>
-<p><strong>Detailed process:</strong></p>
-<p>We transforms the embedding dimension (default embed_dim=128) to the hidden
-dimension (default hidden=128) at each spatial location independently by a 1×1
-convolution (also called a "pointwise convolution") using <code>nn.Conv2d(...,
-kernel_size=1)</code>. Even though both input and output dimensions are 128 by
-default, this layer learns a linear transformation to mix and re-weight the
-channel features.</p>
-<p>Then we use a deconvolution (<code>ConvTranspose2d</code>) to map each patch to its
-original pixel grid. It converts the low-resolution patch grid back to the
-original image resolution. The padding is set to the overlap, which allows for
-smooth upsampling and some overlap between patches.</p>
-<p>Then we apply a convolutional refinement block to smooth out any artifacts from
-the deconvolution. Deconvolution can sometimes produce blocky outputs, so this
-refinement helps to smooth patch boundaries and improve spatial coherence. This
-block consists of a <code>nn.Sequential</code>. This processing block contains:</p>
-<ul>
-<li><code>Conv2d</code>: Convolution to mix features and reduce artifacts.</li>
-<li><code>BatchNorm2d</code>: Normalizes the features to stabilize training.</li>
-<li><code>GELU</code>: Non-linear activation to allow complex feature interactions.</li>
-<li><code>Conv2d(1×1)</code>: Final 1×1 convolution for deeper feature refinement.</li>
-<li><code>BatchNorm2d</code>: Re-normalizes the features to stabilize training.</li>
-<li><code>GELU</code>: Another non-linear activation to allow complex feature interactions.</li>
-</ul>
-<p>A single <code>Conv2d(..., 1, kernel_size=1)</code> could work, but the extra layers provide:</p>
-<ul>
-<li>Spatial refinement after deconvolution (which can produce artifacts)</li>
-<li>Non-linearity for more expressive power</li>
-<li>Better gradient flow during training</li>
-</ul>
-<p>Finally, we apply a small convolutional head to produce the final single-channel
-output. Then we apply scale, bias, and (optional) land mask to get the final
-output (he reconstructed 2D map (e.g., SST) for each batch).</p>
+<p>It computes the same per-pixel diurnal statistics, passes them through a small
+  MLP, and averages them over the ocean pixels of each patch. The result is
+  added to the monthly tokens before decoding.</p>
 <h2 id="references">References</h2>
 <ul>
 <li><a href="https://doi.org/10.48550/arXiv.1706.03762">Attention is all you need</a></li>
 <li><a href="https://doi.org/10.48550/arXiv.2203.12602">VideoMAE: Masked Autoencoders are Data-Efficient Learners for Self-Supervised Video Pre-Training</a></li>
 <li><a href="https://doi.org/10.48550/arXiv.2205.09113">Masked Autoencoders As Spatiotemporal Learners</a></li>
 <li><a href="https://doi.org/10.5194/os-20-1309-2024">MAESSTRO: Masked Autoencoders for Sea Surface Temperature Reconstruction under Occlusion- 2024</a></li>
+<li><a href="https://doi.org/10.48550/arXiv.1804.07723">Image Inpainting for Irregular Holes Using Partial Convolutions</a></li>
 </ul>
 
 
@@ -872,10 +776,10 @@ output (he reconstructed 2D map (e.g., SST) for each batch).</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tabs", "navigation.tabs.sticky", "content.code.copy", "content.tabs"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tabs", "navigation.tabs.sticky", "content.code.copy", "content.tabs"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
