@@ -42,7 +42,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
-    var_name = "tos"
+    var_name = "tos"  # or "prw"
     device = "cuda"
     prepared_data_dir = Path(args.prepared_data_dir).resolve()
     lsm_dir = Path(args.lsm_dir).resolve()
@@ -61,8 +61,12 @@ if __name__ == "__main__":
     print(f"STD_TRAIN: {STD_TRAIN}")
 
     # Build dataset for training and validation
-    lsm_file_path = lsm_dir / "era5_lsm_bool.nc"
+    lsm_file_path = lsm_dir / "era5_lsm_bool.nc"  # or "era5_lsm_bool_05deg.nc" for prw
     lsm_mask = xr.open_dataset(lsm_file_path)["lsm"]  # make sure is dask array
+
+    # For prw, crop the lsm_mask to match the lat extent of the data
+    if var_name == "prw":
+        lsm_mask = lsm_mask.sel(lat=slice(-79.75, 79.75))
 
     predict_year = 2022
     data = read_st_data(data_path=f"{prepared_data_dir}/{predict_year}", var_name=var_name)
@@ -132,6 +136,7 @@ if __name__ == "__main__":
     # load hourly data
     files = sorted(raw_data_folder.glob(f"{predict_year}*_hr_ERA5dc_masked_{var_name}.nc"))
     input_data = xr.open_mfdataset(files)
+    input_data = input_data.sortby("lat")  # this is needed for prw
 
     # load prediction residuals
     files = sorted(run_dir.glob(f"{predict_year}*_{var_name}_prediction_residual.nc"))
