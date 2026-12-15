@@ -956,7 +956,7 @@ def compute_anom_scale(input_da, input_nan_mask, land_mask):
     mean over each day, and then calculates the anomaly by subtracting the
     overall mean. The standard deviation of these anomalies is computed over
     valid ocean points.
-    This is used in class `ExplicitStats`.
+    This is used in class `PatchStats`.
 
     Args:
         input_da (xarray.DataArray): Input data array with shape (M, T, H, W).

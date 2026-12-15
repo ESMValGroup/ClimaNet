@@ -22,7 +22,7 @@ if __name__ == "__main__":
 
     data_folder = Path(args.data_dir).resolve()
     run_dir = Path(args.storage_path).resolve()
-    var_name = "tos"
+    var_name = "tos"  # or "prw"
 
     years = [2018, 2019, 2020, 2021, 2022]
 
@@ -39,14 +39,19 @@ if __name__ == "__main__":
 
     # loop over years
     for year in years:
+        file_name_pattern = "ERA5"
+
+        if var_name == "tos":
+            file_name_pattern = "ERA5dc"  # data with diurnal cycle
+
         hourly_files = [
-            f for f in data_folder.glob(f"*_hr_ERA5dc_masked_{var_name}.nc")
+            f for f in data_folder.glob(f"*_hr_{file_name_pattern}_masked_{var_name}.nc")
             if int(f.name[:4]) == year
         ]
         print(f"Hourly files: {hourly_files}")
 
         monthly_files = [
-            f for f in data_folder.glob(f"*_mon_ERA5dc_full_{var_name}.nc")
+            f for f in data_folder.glob(f"*_mon_{file_name_pattern}_full_{var_name}.nc")
             if int(f.name[:4]) == year
         ]
         print(f"Monthly files: {monthly_files}")
@@ -54,6 +59,10 @@ if __name__ == "__main__":
         # read data: lazy
         with xr.open_mfdataset(sorted(hourly_files)) as input_data, \
              xr.open_mfdataset(sorted(monthly_files)) as monthly_data:
+
+            # sort lat values, this is needed for watervapor
+            input_data = input_data.sortby("lat")
+            monthly_data = monthly_data.sortby("lat")
 
             input_data_year = input_data[var_name]
             monthly_data_year = monthly_data[var_name]
@@ -67,7 +76,7 @@ if __name__ == "__main__":
                 input_data_year,
                 monthly_data_year,
                 run_dir=run_dir_year,
-                calculate_residuals=False,
+                calculate_residuals=True,
                 is_hourly=True,
                 save_to_zarr=True,
             )

@@ -38,7 +38,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
-    var_name = "tos"
+    var_name = "tos"  # "tos" for "prw"
     device = "cuda"
     prepared_data_dir = Path(args.prepared_data_dir).resolve()
     lsm_dir = Path(args.lsm_dir).resolve()
@@ -54,8 +54,12 @@ if __name__ == "__main__":
     set_seed()
 
     # Build dataset for training and validation
-    lsm_file_path = lsm_dir / "era5_lsm_bool.nc"
+    lsm_file_path = lsm_dir / "era5_lsm_bool.nc" # or "era5_lsm_bool_05deg.nc" for prw
     lsm_mask = xr.open_dataset(lsm_file_path)["lsm"]  # make sure is dask array
+
+    # For prw, crop the lsm_mask to match the lat extent of the data
+    if var_name == "prw":
+        lsm_mask = lsm_mask.sel(lat=slice(-79.75, 79.75))
 
     dataset_crop_size = (1, 40, 40)
     model_patch_size = (1, best_config["patch_size"], best_config["patch_size"])
