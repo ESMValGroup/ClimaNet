@@ -2,7 +2,7 @@
 
 [![License](https://img.shields.io/github/license/ESMValGroup/ClimaNet)](https://opensource.org/licenses/Apache-2.0)
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21996148.svg)](https://doi.org/10.5281/zenodo.21996147)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21996147.svg)](https://doi.org/10.5281/zenodo.21996147)
 
 ## Installation
 
