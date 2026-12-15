@@ -272,21 +272,29 @@ def move_batch_to_device(batch: dict, device: str):
 
 
 def run_one_batch(
-        model: torch.nn.Module, batch: dict, device: str, return_predictions: bool = True
+        model: torch.nn.Module, batch: dict, device: str, return_predictions: bool = True, aux_weight=0.3
     ):
     batch = move_batch_to_device(batch, device)
 
-    monthly_res_pred = model(
+    monthly_res_pred, aux_pred = model(
         batch["input_data"],
         batch["input_data_mask"],
         batch["input_data_timef"],
         batch["land_mask"],
-        batch["padded_days_mask"]
+        batch["padded_days_mask"],
+        return_aux=True,
     )  # (B, M, H, W)
 
     # Compute masked loss
     monthly_res = batch["monthly_data"]
     loss, num, denom = compute_masked_loss(monthly_res_pred, monthly_res, batch["land_mask"])
+
+    # Compute auxiliary loss and add it to the main loss
+    _, num_aux, denom_aux = compute_masked_loss(aux_pred, batch["aux_data"], batch["land_mask"])  # noqa: F821
+    # mean aux loss, expressed in the same "sum over main pixels" units as num
+    aux_term = aux_weight * num_aux / denom_aux.clamp_min(1) * denom.clamp_min(1)
+    # adds the gradient of the aux term, but not its value: logged loss stays pure main MSE
+    num = num + (aux_term - aux_term.detach())
 
     return (loss, num, denom, monthly_res_pred) if return_predictions else (loss, num, denom, None)
 

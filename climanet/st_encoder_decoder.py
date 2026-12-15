@@ -300,7 +300,7 @@ class MonthlyConvDecoder(nn.Module):
         self.pix = nn.Sequential(nn.Conv2d(n_pix_feat, c, 1), nn.GELU(), nn.Conv2d(c, c, 1))
         self.fuse = nn.Conv2d(2 * c, c, 1)
         self.blocks = nn.ModuleList(_ResBlock(c, dilation=1 if i % 2 == 0 else 2) for i in range(n_res))
-        self.head = nn.Conv2d(c, 1, 1)
+        self.head = nn.Conv2d(c, 2, 1)
 
         # linear skip from pixel features; initialised to the physical prior:
         # pred (normalised units) ~= delta_raw / target_scale = feature * anom_scale / target_scale
@@ -314,6 +314,9 @@ class MonthlyConvDecoder(nn.Module):
         # small head so the network starts at the prior but still receives gradient
         nn.init.normal_(self.head.weight, std=1e-3)
         nn.init.zeros_(self.head.bias)
+
+        # TODO: add it as an argument
+        self.prior_gain = nn.Parameter(torch.tensor(2.0))
 
     def forward(self, latent, out_H, out_W, pix_feat, land_mask=None):
         """Reconstruct 2D maps from latent patch tokens.
@@ -346,12 +349,18 @@ class MonthlyConvDecoder(nn.Module):
         prior = pix_feat[:, self.delta_idx:self.delta_idx + self.n_sigmas].mean(1, keepdim=True) * self.prior_scale
         prior = prior.clamp(-5.0, 5.0)
         g = torch.sigmoid(self.gate(pix_feat))
-        out = self.head(torch.nn.functional.gelu(h)) + g * prior
 
-        out = out.view(B, M, out_H, out_W)
+        out = self.head(torch.nn.functional.gelu(h))
+        main = out[:, :1] + g * self.prior_gain * prior
+        aux = out[:, 1:]
+
+        main = main.view(B, M, out_H, out_W)
+        aux = aux.view(B, M, out_H, out_W)
         if land_mask is not None:
-            out = out.masked_fill(land_mask.bool()[:, None, :, :], 0.0)
-        return out
+            main = main.masked_fill(land_mask.bool()[:, None, :, :], 0.0)
+            aux = aux.masked_fill(land_mask.bool()[:, None, :, :], 0.0)
+        return main, aux
+
 
 class SpatioTemporalModel(nn.Module):
     """Spatio-Temporal Model for Monthly Prediction.
@@ -454,6 +463,7 @@ class SpatioTemporalModel(nn.Module):
         daily_timef,
         land_mask_patch,
         padded_days_mask=None,
+        return_aux=False,
     ):
         """Forward pass of the Spatio-Temporal model.
 
@@ -518,6 +528,6 @@ class SpatioTemporalModel(nn.Module):
 
         # Step 5: Decode to full-resolution 2D map
         pixel_features = self.pix_feat(input_data_norm, daily_mask, land_mask_patch, padded_days_mask, context)
-        monthly_res_pred = self.decoder(x, H, W, pixel_features, land_mask_patch)
+        monthly_res_pred, aux_pred = self.decoder(x, H, W, pixel_features, land_mask_patch)
 
-        return monthly_res_pred   # (B, M, H, W)
+        return (monthly_res_pred, aux_pred) if return_aux else monthly_res_pred

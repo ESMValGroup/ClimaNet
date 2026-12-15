@@ -50,6 +50,8 @@ class STDataset(Dataset):
         p_aug: float = 0.5,
         drop_range=(0.1, 0.7),
         min_obs=6,
+        label_mode="mixed",  # or "aux"
+        gap_style="synthetic",  # or "events"
         target_scale=1.0,
     ):
         """Initialize the dataset with daily and monthly data, and optional land mask.
@@ -81,6 +83,8 @@ class STDataset(Dataset):
         self.p_aug = p_aug
         self.drop_range = drop_range
         self.min_obs = min_obs
+        self.label_mode = label_mode
+        self.gap_style = gap_style
         self.target_scale = target_scale
 
         self.spatial_dims = spatial_dims
@@ -320,11 +324,18 @@ class STDataset(Dataset):
         daily_mask_t_crop = daily_nan_mask_t_crop & (
             ~land_t_crop.unsqueeze(0).unsqueeze(0).unsqueeze(0)
         )
+
+        aux_t_crop = torch.full_like(monthly_t_crop, float("nan"))
         if self.augment and torch.rand(1).item() < self.p_aug:
-            m_new, monthly_t_crop = self._apply_gap_aug(
+            m_new, shift = self._apply_gap_aug(
                 daily_t_crop[0], daily_mask_t_crop[0], land_t_crop, monthly_t_crop
             )
             daily_mask_t_crop = m_new.unsqueeze(0)
+            if self.label_mode == "mixed":  # for sst
+                monthly_t_crop = monthly_t_crop + shift
+            else:
+                aux_t_crop = shift
+                monthly_t_crop = torch.full_like(monthly_t_crop, float("nan"))
 
         # Extract lat/lon coordinates for this crop
         lat_crop = self.lat_coords[i : i + ph]  # (H,) -> (pH,)
@@ -341,13 +352,15 @@ class STDataset(Dataset):
             "coords": torch.tensor([m, i, j]),
             "lat": lat_crop,  # (pH,)
             "lon": lon_crop,  # (pW,)
+            "aux_data": aux_t_crop,  # (pm, pH, pW) NaN if not used
         }
 
     def __getitems__(self, indices):
         return [self.__getitem__(i) for i in indices]
 
-    def _extra_gaps(self, M, T, H, W):
+    def _extra_gaps_synthetic(self,obs):
         """Return bool tensor (M,T,H,W), True = additionally hide."""
+        M, T, H, W = obs.shape
         nd = T // 24 # number of days in the input data
 
         # Sample a random drop probability within the specified range
@@ -366,10 +379,54 @@ class STDataset(Dataset):
                 day = (rand_mask < torch.quantile(rand_mask, drop_prob)).view(M, nd, H, W)
                 extra |= day.repeat_interleave(24, dim=1)
             else:  # drop a set of hours-of-day (diurnal sampling bias)
-                nbins = torch.randint(4, 13, (1,)).item()
+                nbins = max(1, int(round(24 * drop_prob)))
                 bins = torch.zeros(24, dtype=torch.bool)
                 bins[torch.randperm(24)[:nbins]] = True
                 extra |= bins.repeat(nd).view(1, T, 1, 1).expand(M, T, H, W)
+        return extra
+
+    def _block_outages(self, M, T, H, W, max_len=7):
+        """1-3 events: a spatial blob disappears for a run of consecutive days."""
+        nd = T // 24
+        days = torch.zeros(M, nd, H, W, dtype=torch.bool)
+        for _ in range(torch.randint(1, 4, (1,)).item()):
+            L = torch.randint(1, max_len + 1, (1,)).item()
+            d0 = torch.randint(0, max(nd - L + 1, 1), (1,)).item()
+            f = torch.rand(1, 1, max(H // 8, 2), max(W // 8, 2))
+            f =  torch.nn.functional.interpolate(f, size=(H, W), mode="bilinear", align_corners=False)[0, 0]
+            q = torch.empty(1).uniform_(0.2, 0.8).item()  # spatial extent of the blob
+            days[:, d0:d0 + L] |= f < torch.quantile(f, q)
+        return days.repeat_interleave(24, dim=1)
+
+    def _thin_events(self, obs, q, block_hours):
+        """Remove whole real observation events (runs of consecutive observed hours).
+
+        Events whose first hour falls in the same time block and the same region share
+        one random number (smooth spatial field), so passes are removed coherently.
+        q ~ fraction of real events removed.
+        """
+        M, T, H, W = obs.shape
+        prev = torch.cat([torch.zeros_like(obs[:, :1]), obs[:, :-1]], dim=1)
+        start = obs & ~prev   # first hour of each run
+        t = torch.arange(T).view(1, T, 1, 1).expand(M, T, H, W)
+        neg = torch.full((M, T, H, W), -1, dtype=torch.long)
+        st = torch.where(start, t, neg).cummax(1).values  # start hour of the run each hour belongs to
+
+        nb = T // block_hours
+        f = torch.rand(M * nb, 1, max(H // 8, 2), max(W // 8, 2))
+        f = torch.nn.functional.interpolate(f, size=(H, W), mode="bilinear", align_corners=False).view(M, nb, H, W)
+        idx = (st.clamp(min=0) // block_hours).clamp(max=nb - 1)
+        u = f.gather(1, idx)  # random number of the run's time block
+        return obs & (u < torch.quantile(f.flatten(), q))
+
+    def _extra_gaps(self, obs):
+        """obs: (M,T,H,W) bool, real observations. Returns bool (M,T,H,W), True = additionally hide."""
+        M, T, H, W = obs.shape
+        q = torch.empty(1).uniform_(*self.drop_range).item() # fraction of real events removed
+        block_hours = (3, 6, 12, 24)[torch.randint(0, 4, (1,)).item()]  # time scale of coherent removal
+        extra = self._thin_events(obs, q, block_hours)
+        if torch.rand(1).item() < getattr(self, "p_block", 0.3):  # sometimes also a multi-day block
+            extra |= self._block_outages(M, T, H, W)
         return extra
 
     def _apply_gap_aug(self, x, mask, land, target):
@@ -391,12 +448,16 @@ class STDataset(Dataset):
         mean0 = (x * obs).sum(1) / obs.sum(1).clamp(min=1)
         anom = (x - mean0[:, None]) * obs
 
-        extra = self._extra_gaps(M, T, H, W) & ocean & obs
+        if self.gap_style == "synthetic":  # for stt
+            extra = self._extra_gaps_synthetic(obs) & ocean & obs
+        else:
+            extra = self._extra_gaps(obs) & ocean & obs
+
         keep = obs & ~extra
         cnt = keep.sum(1)
 
         delta = -(anom * keep).sum(1) / cnt.clamp(min=1)
-        new_target = target + delta / self.target_scale
-        new_target = torch.where(cnt >= self.min_obs, new_target,
-                                 torch.full_like(new_target, float("nan")))
-        return mask | extra, new_target
+        delta = delta / self.target_scale
+        delta = torch.where(cnt >= self.min_obs, delta,
+                                 torch.full_like(delta, float("nan")))
+        return mask | extra, delta
